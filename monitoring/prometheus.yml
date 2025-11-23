@@ -1,0 +1,40 @@
+# Prometheus configuration for K6 metrics
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    monitor: 'k6-monitor'
+
+# Alerting configuration
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: []
+
+# Rule files
+rule_files:
+  # - "alert.rules.yml"
+
+# Scrape configurations
+scrape_configs:
+  # Prometheus self-monitoring
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+  
+  # K6 metrics (if using k6 Prometheus exporter)
+  # Note: K6 doesn't have built-in Prometheus exporter
+  # You need to use a converter or push gateway
+  
+  # Example: Push Gateway for K6
+  - job_name: 'k6-pushgateway'
+    honor_labels: true
+    static_configs:
+      - targets: []
+        # - targets: ['pushgateway:9091']
+  
+  # Node Exporter (optional - for system metrics)
+  # - job_name: 'node'
+  #   static_configs:
+  #     - targets: ['node-exporter:9100']
+

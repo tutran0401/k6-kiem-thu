@@ -1,0 +1,80 @@
+{
+  "userJourneys": [
+    {
+      "name": "Browse and Purchase",
+      "weight": 40,
+      "steps": [
+        "browse_products",
+        "view_product_detail",
+        "add_to_cart",
+        "view_cart",
+        "checkout"
+      ]
+    },
+    {
+      "name": "Quick Browse",
+      "weight": 30,
+      "steps": [
+        "browse_products",
+        "view_product_detail"
+      ]
+    },
+    {
+      "name": "Search and Buy",
+      "weight": 20,
+      "steps": [
+        "search_products",
+        "view_product_detail",
+        "add_to_cart",
+        "checkout"
+      ]
+    },
+    {
+      "name": "Window Shopping",
+      "weight": 10,
+      "steps": [
+        "browse_products",
+        "view_product_detail",
+        "view_product_detail",
+        "view_product_detail"
+      ]
+    }
+  ],
+  "loadProfiles": {
+    "low": {
+      "vus": 10,
+      "duration": "5m"
+    },
+    "medium": {
+      "vus": 50,
+      "duration": "10m"
+    },
+    "high": {
+      "vus": 100,
+      "duration": "15m"
+    },
+    "peak": {
+      "vus": 200,
+      "duration": "5m"
+    }
+  },
+  "thinkTimes": {
+    "browse": {
+      "min": 2,
+      "max": 5
+    },
+    "view": {
+      "min": 1,
+      "max": 3
+    },
+    "cart": {
+      "min": 1,
+      "max": 2
+    },
+    "checkout": {
+      "min": 3,
+      "max": 7
+    }
+  }
+}
+

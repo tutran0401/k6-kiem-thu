@@ -1,0 +1,31 @@
+# grafana/provisioning/datasources/datasources.yml
+# Auto-provision data sources for Grafana
+
+apiVersion: 1
+
+datasources:
+  # InfluxDB v2 datasource
+  - name: InfluxDB-K6
+    type: influxdb
+    access: proxy
+    url: http://influxdb:8086
+    jsonData:
+      version: Flux
+      organization: k6-org
+      defaultBucket: k6
+      tlsSkipVerify: true
+    secureJsonData:
+      token: k6-token-secret
+    isDefault: true
+    editable: true
+
+  # Prometheus datasource
+  - name: Prometheus-K6
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: false
+    editable: true
+    jsonData:
+      timeInterval: 5s
+

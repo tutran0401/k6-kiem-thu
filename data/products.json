@@ -1,0 +1,72 @@
+[
+  {
+    "id": 1,
+    "name": "Laptop Dell XPS 15",
+    "category": "Electronics",
+    "price": 1499.99,
+    "stock": 50
+  },
+  {
+    "id": 2,
+    "name": "iPhone 15 Pro",
+    "category": "Electronics",
+    "price": 999.99,
+    "stock": 100
+  },
+  {
+    "id": 3,
+    "name": "Sony WH-1000XM5 Headphones",
+    "category": "Electronics",
+    "price": 399.99,
+    "stock": 75
+  },
+  {
+    "id": 4,
+    "name": "Samsung Galaxy S24",
+    "category": "Electronics",
+    "price": 899.99,
+    "stock": 80
+  },
+  {
+    "id": 5,
+    "name": "MacBook Pro M3",
+    "category": "Electronics",
+    "price": 2499.99,
+    "stock": 30
+  },
+  {
+    "id": 6,
+    "name": "iPad Air",
+    "category": "Electronics",
+    "price": 599.99,
+    "stock": 60
+  },
+  {
+    "id": 7,
+    "name": "AirPods Pro",
+    "category": "Electronics",
+    "price": 249.99,
+    "stock": 120
+  },
+  {
+    "id": 8,
+    "name": "Nintendo Switch",
+    "category": "Gaming",
+    "price": 299.99,
+    "stock": 90
+  },
+  {
+    "id": 9,
+    "name": "PlayStation 5",
+    "category": "Gaming",
+    "price": 499.99,
+    "stock": 40
+  },
+  {
+    "id": 10,
+    "name": "Xbox Series X",
+    "category": "Gaming",
+    "price": 499.99,
+    "stock": 45
+  }
+]

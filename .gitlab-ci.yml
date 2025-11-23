@@ -1,0 +1,356 @@
+# GitLab CI/CD Pipeline for K6 Performance Testing
+
+stages:
+  - setup
+  - test
+  - analyze
+  - report
+
+variables:
+  K6_VERSION: "0.47.0"
+  ENVIRONMENT: "development"
+
+# Cache K6 installation
+cache:
+  paths:
+    - .k6/
+
+# ============================================
+# SETUP STAGE
+# ============================================
+
+setup:k6:
+  stage: setup
+  image: ubuntu:latest
+  script:
+    - echo "🔧 Installing K6..."
+    - apt-get update
+    - apt-get install -y gnupg software-properties-common
+    - gpg -k
+    - gpg --no-default-keyring --keyring /usr/share/keyrings/k6-archive-keyring.gpg --keyserver hkp://keyserver.ubuntu.com:80 --recv-keys C5AD17C747E3415A3642D57D77C6C491D6AC1D69
+    - echo "deb [signed-by=/usr/share/keyrings/k6-archive-keyring.gpg] https://dl.k6.io/deb stable main" | tee /etc/apt/sources.list.d/k6.list
+    - apt-get update
+    - apt-get install -y k6
+    - k6 version
+  only:
+    - branches
+    - tags
+
+# ============================================
+# TEST STAGE
+# ============================================
+
+# Load Test
+test:load:
+  stage: test
+  image: grafana/k6:latest
+  script:
+    - echo "🚀 Running Load Test..."
+    - mkdir -p reports
+    - k6 run
+        --out json=reports/load-test-results.json
+        --summary-export=reports/load-test-summary.json
+        tests/basic/load-test.js
+  artifacts:
+    name: "load-test-results-$CI_COMMIT_SHORT_SHA"
+    paths:
+      - reports/
+    expire_in: 30 days
+    reports:
+      junit: reports/load-test-results.json
+  only:
+    - main
+    - develop
+    - merge_requests
+  allow_failure: false
+
+# Stress Test
+test:stress:
+  stage: test
+  image: grafana/k6:latest
+  script:
+    - echo "🔥 Running Stress Test..."
+    - mkdir -p reports
+    - k6 run
+        --out json=reports/stress-test-results.json
+        --summary-export=reports/stress-test-summary.json
+        tests/basic/stress-test.js
+  artifacts:
+    name: "stress-test-results-$CI_COMMIT_SHORT_SHA"
+    paths:
+      - reports/
+    expire_in: 30 days
+  only:
+    - main
+    - schedules
+  allow_failure: true
+
+# Spike Test
+test:spike:
+  stage: test
+  image: grafana/k6:latest
+  script:
+    - echo "⚡ Running Spike Test..."
+    - mkdir -p reports
+    - k6 run
+        --out json=reports/spike-test-results.json
+        --summary-export=reports/spike-test-summary.json
+        tests/basic/spike-test.js
+  artifacts:
+    name: "spike-test-results-$CI_COMMIT_SHORT_SHA"
+    paths:
+      - reports/
+    expire_in: 30 days
+  only:
+    - main
+    - schedules
+  allow_failure: true
+
+# Auth Flow Test
+test:auth-flow:
+  stage: test
+  image: grafana/k6:latest
+  script:
+    - echo "🔐 Running Auth Flow Test..."
+    - mkdir -p reports
+    - k6 run
+        --out json=reports/auth-flow-results.json
+        --summary-export=reports/auth-flow-summary.json
+        tests/advanced/auth-flow.js
+  artifacts:
+    name: "auth-flow-results-$CI_COMMIT_SHORT_SHA"
+    paths:
+      - reports/
+    expire_in: 30 days
+  only:
+    - merge_requests
+    - main
+
+# Checkout Flow Test
+test:checkout-flow:
+  stage: test
+  image: grafana/k6:latest
+  script:
+    - echo "🛒 Running Checkout Flow Test..."
+    - mkdir -p reports
+    - k6 run
+        --out json=reports/checkout-flow-results.json
+        --summary-export=reports/checkout-flow-summary.json
+        tests/advanced/checkout-flow.js
+  artifacts:
+    name: "checkout-flow-results-$CI_COMMIT_SHORT_SHA"
+    paths:
+      - reports/
+    expire_in: 30 days
+  only:
+    - merge_requests
+    - main
+
+# ============================================
+# ANALYZE STAGE
+# ============================================
+
+analyze:regression:
+  stage: analyze
+  image: python:3.11
+  dependencies:
+    - test:load
+  script:
+    - echo "📊 Analyzing performance metrics..."
+    - apt-get update && apt-get install -y jq
+    
+    # Extract and analyze metrics
+    - |
+      if [ -f reports/load-test-summary.json ]; then
+        echo "=== Performance Metrics ==="
+        
+        avg_duration=$(jq '.metrics.http_req_duration.values.avg' reports/load-test-summary.json)
+        p95_duration=$(jq '.metrics.http_req_duration.values["p(95)"]' reports/load-test-summary.json)
+        p99_duration=$(jq '.metrics.http_req_duration.values["p(99)"]' reports/load-test-summary.json)
+        error_rate=$(jq '.metrics.http_req_failed.values.rate' reports/load-test-summary.json)
+        
+        echo "Average Response Time: $avg_duration ms"
+        echo "P95 Response Time: $p95_duration ms"
+        echo "P99 Response Time: $p99_duration ms"
+        echo "Error Rate: $error_rate"
+        
+        # Regression checks
+        regression_found=0
+        
+        if (( $(echo "$p95_duration > 1000" | bc -l) )); then
+          echo "⚠️  WARNING: P95 response time exceeds threshold (1000ms)"
+          regression_found=1
+        fi
+        
+        if (( $(echo "$error_rate > 0.02" | bc -l) )); then
+          echo "⚠️  WARNING: Error rate exceeds threshold (2%)"
+          regression_found=1
+        fi
+        
+        if [ $regression_found -eq 1 ]; then
+          echo "❌ Performance regression detected!"
+          exit 1
+        else
+          echo "✅ No performance regressions detected"
+        fi
+      else
+        echo "❌ Test results not found"
+        exit 1
+      fi
+  only:
+    - merge_requests
+    - main
+  allow_failure: false
+
+analyze:trends:
+  stage: analyze
+  image: python:3.11
+  dependencies:
+    - test:load
+    - test:stress
+    - test:spike
+  script:
+    - echo "📈 Analyzing performance trends..."
+    - pip install pandas matplotlib
+    - |
+      python3 << 'EOF'
+      import json
+      import os
+      
+      print("Analyzing test results...")
+      
+      results_dir = "reports"
+      
+      if os.path.exists(results_dir):
+          files = os.listdir(results_dir)
+          print(f"Found {len(files)} result files")
+          
+          for file in files:
+              if file.endswith("-summary.json"):
+                  print(f"Processing: {file}")
+                  # Add trend analysis logic here
+      else:
+          print("No results directory found")
+      EOF
+  only:
+    - main
+    - schedules
+  allow_failure: true
+
+# ============================================
+# REPORT STAGE
+# ============================================
+
+report:summary:
+  stage: report
+  image: alpine:latest
+  dependencies:
+    - test:load
+    - test:stress
+    - test:spike
+  script:
+    - apk add --no-cache jq
+    - echo "📊 Generating Performance Report..."
+    
+    # Create summary report
+    - |
+      cat > reports/summary.md << 'EOF'
+      # Performance Test Report
+      
+      ## Test Execution Summary
+      
+      - **Pipeline**: $CI_PIPELINE_ID
+      - **Commit**: $CI_COMMIT_SHORT_SHA
+      - **Branch**: $CI_COMMIT_REF_NAME
+      - **Date**: $(date)
+      
+      ## Results
+      
+      See artifacts for detailed metrics.
+      
+      EOF
+    
+    - cat reports/summary.md
+  artifacts:
+    name: "performance-report-$CI_COMMIT_SHORT_SHA"
+    paths:
+      - reports/summary.md
+    expire_in: 90 days
+  only:
+    - main
+    - develop
+
+report:slack:
+  stage: report
+  image: alpine:latest
+  dependencies:
+    - test:load
+  script:
+    - echo "📤 Sending notification to Slack..."
+    - apk add --no-cache curl jq
+    
+    # Send Slack notification (requires SLACK_WEBHOOK_URL variable)
+    - |
+      if [ -n "$SLACK_WEBHOOK_URL" ]; then
+        curl -X POST $SLACK_WEBHOOK_URL \
+          -H 'Content-Type: application/json' \
+          -d "{
+            \"text\": \"K6 Performance Test Completed\",
+            \"blocks\": [
+              {
+                \"type\": \"section\",
+                \"text\": {
+                  \"type\": \"mrkdwn\",
+                  \"text\": \"*K6 Performance Test Results*\n\nPipeline: $CI_PIPELINE_ID\nBranch: $CI_COMMIT_REF_NAME\nStatus: ✅ Passed\"
+                }
+              }
+            ]
+          }"
+      else
+        echo "SLACK_WEBHOOK_URL not configured"
+      fi
+  only:
+    - main
+  when: on_success
+  allow_failure: true
+
+# ============================================
+# SCHEDULED JOBS
+# ============================================
+
+# Nightly performance test
+nightly:full-suite:
+  stage: test
+  image: grafana/k6:latest
+  script:
+    - echo "🌙 Running nightly performance test suite..."
+    - mkdir -p reports
+    
+    # Run all tests
+    - k6 run --out json=reports/nightly-load.json tests/basic/load-test.js
+    - k6 run --out json=reports/nightly-stress.json tests/basic/stress-test.js
+    - k6 run --out json=reports/nightly-spike.json tests/basic/spike-test.js
+  artifacts:
+    name: "nightly-results-$CI_COMMIT_SHORT_SHA"
+    paths:
+      - reports/
+    expire_in: 90 days
+  only:
+    - schedules
+  allow_failure: false
+
+# ============================================
+# MANUAL JOBS
+# ============================================
+
+manual:soak-test:
+  stage: test
+  image: grafana/k6:latest
+  script:
+    - echo "⏱️  Running Soak Test (long-running)..."
+    - mkdir -p reports
+    - echo "Soak test not implemented yet"
+  when: manual
+  only:
+    - main
+  allow_failure: true

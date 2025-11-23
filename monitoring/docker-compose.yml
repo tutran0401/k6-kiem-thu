@@ -1,0 +1,87 @@
+# Docker Compose for K6 Monitoring Stack
+# InfluxDB + Grafana
+
+version: '3.8'
+
+services:
+  # InfluxDB - Time series database for K6 metrics
+  influxdb:
+    image: influxdb:2.7-alpine
+    container_name: k6-influxdb
+    ports:
+      - "8086:8086"
+    environment:
+      - DOCKER_INFLUXDB_INIT_MODE=setup
+      - DOCKER_INFLUXDB_INIT_USERNAME=admin
+      - DOCKER_INFLUXDB_INIT_PASSWORD=admin123456
+      - DOCKER_INFLUXDB_INIT_ORG=k6org
+      - DOCKER_INFLUXDB_INIT_BUCKET=k6
+      - DOCKER_INFLUXDB_INIT_ADMIN_TOKEN=k6-token-secret
+    volumes:
+      - influxdb-data:/var/lib/influxdb2
+      - influxdb-config:/etc/influxdb2
+    networks:
+      - k6-network
+    restart: unless-stopped
+
+  # Grafana - Visualization and monitoring
+  grafana:
+    image: grafana/grafana:latest
+    container_name: k6-grafana
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_INSTALL_PLUGINS=grafana-clock-panel
+      - GF_AUTH_ANONYMOUS_ENABLED=false
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./grafana-provisioning:/etc/grafana/provisioning
+      - ./grafana-dashboard.json:/var/lib/grafana/dashboards/k6-dashboard.json
+    depends_on:
+      - influxdb
+    networks:
+      - k6-network
+    restart: unless-stopped
+
+  # Prometheus (Optional) - Alternative to InfluxDB
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: k6-prometheus
+    ports:
+      - "9090:9090"
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus-data:/prometheus
+    networks:
+      - k6-network
+    restart: unless-stopped
+
+  # K6 with InfluxDB output (for testing)
+  # k6:
+  #   image: grafana/k6:latest
+  #   container_name: k6-runner
+  #   environment:
+  #     - K6_OUT=influxdb=http://influxdb:8086/k6
+  #   volumes:
+  #     - ../tests:/scripts
+  #   networks:
+  #     - k6-network
+  #   command: run /scripts/basic/load-test.js
+  #   depends_on:
+  #     - influxdb
+
+volumes:
+  influxdb-data:
+  influxdb-config:
+  grafana-data:
+  prometheus-data:
+
+networks:
+  k6-network:
+    driver: bridge
+

@@ -1,0 +1,17 @@
+# grafana/provisioning/dashboards/dashboards.yml
+# Auto-provision dashboards for Grafana
+
+apiVersion: 1
+
+providers:
+  - name: 'K6 Dashboards'
+    orgId: 1
+    folder: 'K6 Performance Testing'
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 10
+    allowUiUpdates: true
+    options:
+      path: /var/lib/grafana/dashboards
+      foldersFromFilesStructure: true
+

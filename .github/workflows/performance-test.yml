@@ -1,0 +1,271 @@
+name: K6 Performance Testing
+
+on:
+  # Chạy khi push vào main hoặc develop
+  push:
+    branches:
+      - main
+      - develop
+  
+  # Chạy khi tạo pull request
+  pull_request:
+    branches:
+      - main
+      - develop
+  
+  # Cho phép chạy manual
+  workflow_dispatch:
+    inputs:
+      test_type:
+        description: 'Type of test to run'
+        required: true
+        default: 'load'
+        type: choice
+        options:
+          - load
+          - stress
+          - spike
+          - all
+      
+      environment:
+        description: 'Target environment'
+        required: true
+        default: 'development'
+        type: choice
+        options:
+          - development
+          - staging
+          - production
+  
+  # Chạy theo lịch (mỗi ngày lúc 2 AM)
+  schedule:
+    - cron: '0 2 * * *'
+
+env:
+  K6_VERSION: '0.47.0'
+  ENVIRONMENT: ${{ github.event.inputs.environment || 'development' }}
+
+jobs:
+  # Job 1: Load Testing
+  load-test:
+    name: Load Test
+    runs-on: ubuntu-latest
+    if: ${{ github.event.inputs.test_type == 'load' || github.event.inputs.test_type == 'all' || github.event_name != 'workflow_dispatch' }}
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Install K6
+        run: |
+          sudo gpg -k
+          sudo gpg --no-default-keyring --keyring /usr/share/keyrings/k6-archive-keyring.gpg --keyserver hkp://keyserver.ubuntu.com:80 --recv-keys C5AD17C747E3415A3642D57D77C6C491D6AC1D69
+          echo "deb [signed-by=/usr/share/keyrings/k6-archive-keyring.gpg] https://dl.k6.io/deb stable main" | sudo tee /etc/apt/sources.list.d/k6.list
+          sudo apt-get update
+          sudo apt-get install k6
+      
+      - name: Verify K6 installation
+        run: k6 version
+      
+      - name: Create reports directory
+        run: mkdir -p reports
+      
+      - name: Run Load Test
+        env:
+          ENVIRONMENT: ${{ env.ENVIRONMENT }}
+        run: |
+          k6 run \
+            --out json=reports/load-test-results.json \
+            --summary-export=reports/load-test-summary.json \
+            tests/basic/load-test.js
+      
+      - name: Upload test results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: load-test-results
+          path: reports/
+          retention-days: 30
+      
+      - name: Check thresholds
+        run: |
+          if [ $? -ne 0 ]; then
+            echo "❌ Load test failed - thresholds not met"
+            exit 1
+          else
+            echo "✅ Load test passed"
+          fi
+
+  # Job 2: Stress Testing
+  stress-test:
+    name: Stress Test
+    runs-on: ubuntu-latest
+    if: ${{ github.event.inputs.test_type == 'stress' || github.event.inputs.test_type == 'all' }}
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Install K6
+        run: |
+          sudo gpg -k
+          sudo gpg --no-default-keyring --keyring /usr/share/keyrings/k6-archive-keyring.gpg --keyserver hkp://keyserver.ubuntu.com:80 --recv-keys C5AD17C747E3415A3642D57D77C6C491D6AC1D69
+          echo "deb [signed-by=/usr/share/keyrings/k6-archive-keyring.gpg] https://dl.k6.io/deb stable main" | sudo tee /etc/apt/sources.list.d/k6.list
+          sudo apt-get update
+          sudo apt-get install k6
+      
+      - name: Create reports directory
+        run: mkdir -p reports
+      
+      - name: Run Stress Test
+        env:
+          ENVIRONMENT: ${{ env.ENVIRONMENT }}
+        run: |
+          k6 run \
+            --out json=reports/stress-test-results.json \
+            --summary-export=reports/stress-test-summary.json \
+            tests/basic/stress-test.js
+      
+      - name: Upload test results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stress-test-results
+          path: reports/
+          retention-days: 30
+
+  # Job 3: Spike Testing
+  spike-test:
+    name: Spike Test
+    runs-on: ubuntu-latest
+    if: ${{ github.event.inputs.test_type == 'spike' || github.event.inputs.test_type == 'all' }}
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Install K6
+        run: |
+          sudo gpg -k
+          sudo gpg --no-default-keyring --keyring /usr/share/keyrings/k6-archive-keyring.gpg --keyserver hkp://keyserver.ubuntu.com:80 --recv-keys C5AD17C747E3415A3642D57D77C6C491D6AC1D69
+          echo "deb [signed-by=/usr/share/keyrings/k6-archive-keyring.gpg] https://dl.k6.io/deb stable main" | sudo tee /etc/apt/sources.list.d/k6.list
+          sudo apt-get update
+          sudo apt-get install k6
+      
+      - name: Create reports directory
+        run: mkdir -p reports
+      
+      - name: Run Spike Test
+        env:
+          ENVIRONMENT: ${{ env.ENVIRONMENT }}
+        run: |
+          k6 run \
+            --out json=reports/spike-test-results.json \
+            --summary-export=reports/spike-test-summary.json \
+            tests/basic/spike-test.js
+      
+      - name: Upload test results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: spike-test-results
+          path: reports/
+          retention-days: 30
+
+  # Job 4: Performance Regression Check
+  regression-check:
+    name: Performance Regression Check
+    runs-on: ubuntu-latest
+    needs: [load-test]
+    if: ${{ github.event_name == 'pull_request' }}
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Download test results
+        uses: actions/download-artifact@v4
+        with:
+          name: load-test-results
+          path: reports/
+      
+      - name: Install jq for JSON parsing
+        run: sudo apt-get install jq
+      
+      - name: Compare with baseline
+        run: |
+          echo "📊 Analyzing performance metrics..."
+          
+          # Extract metrics from summary
+          if [ -f reports/load-test-summary.json ]; then
+            avg_duration=$(jq '.metrics.http_req_duration.values.avg' reports/load-test-summary.json)
+            p95_duration=$(jq '.metrics.http_req_duration.values["p(95)"]' reports/load-test-summary.json)
+            error_rate=$(jq '.metrics.http_req_failed.values.rate' reports/load-test-summary.json)
+            
+            echo "Average Response Time: $avg_duration ms"
+            echo "P95 Response Time: $p95_duration ms"
+            echo "Error Rate: $error_rate"
+            
+            # Simple regression check (customize thresholds as needed)
+            if (( $(echo "$p95_duration > 1000" | bc -l) )); then
+              echo "⚠️  WARNING: P95 response time exceeds 1000ms"
+              echo "regression_detected=true" >> $GITHUB_ENV
+            fi
+            
+            if (( $(echo "$error_rate > 0.02" | bc -l) )); then
+              echo "⚠️  WARNING: Error rate exceeds 2%"
+              echo "regression_detected=true" >> $GITHUB_ENV
+            fi
+          fi
+      
+      - name: Comment PR with results
+        if: ${{ github.event_name == 'pull_request' }}
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            
+            let comment = '## 📊 Performance Test Results\n\n';
+            
+            if (process.env.regression_detected === 'true') {
+              comment += '⚠️  **Performance regression detected!**\n\n';
+            } else {
+              comment += '✅ **No performance regressions detected**\n\n';
+            }
+            
+            comment += '### Metrics\n';
+            comment += '- Check the artifacts for detailed results\n';
+            comment += '- Load test summary available in artifacts\n';
+            
+            github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: comment
+            });
+
+  # Job 5: Publish results to dashboard
+  publish-results:
+    name: Publish Results
+    runs-on: ubuntu-latest
+    needs: [load-test, stress-test, spike-test]
+    if: always() && github.ref == 'refs/heads/main'
+    
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+      
+      - name: Display structure
+        run: ls -R
+      
+      - name: Publish to GitHub Pages (optional)
+        run: |
+          echo "📊 Results published"
+          echo "Implement your dashboard publishing logic here"
+      
+      # Optional: Send to external monitoring
+      - name: Send to monitoring system
+        run: |
+          echo "📤 Sending metrics to monitoring system..."
+          # Implement webhook to Grafana/Datadog/etc.
+

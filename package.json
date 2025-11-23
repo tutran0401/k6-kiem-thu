@@ -1,0 +1,30 @@
+{
+  "name": "k6-performance-testing",
+  "version": "1.0.0",
+  "description": "K6 Performance Testing Project - E-commerce API",
+  "main": "index.js",
+  "scripts": {
+    "test:load": "k6 run tests/basic/load-test.js",
+    "test:stress": "k6 run tests/basic/stress-test.js",
+    "test:spike": "k6 run tests/basic/spike-test.js",
+    "test:auth": "k6 run tests/advanced/auth-flow.js",
+    "test:checkout": "k6 run tests/advanced/checkout-flow.js",
+    "test:data-driven": "k6 run tests/advanced/data-driven-test.js",
+    "test:all": "npm run test:load && npm run test:stress && npm run test:spike",
+    "test:with-report": "k6 run --out json=reports/results.json tests/basic/load-test.js",
+    "monitor:up": "cd monitoring && docker-compose up -d",
+    "monitor:down": "cd monitoring && docker-compose down",
+    "monitor:test": "k6 run --out influxdb=http://localhost:8086/k6 tests/basic/load-test.js"
+  },
+  "keywords": [
+    "k6",
+    "performance-testing",
+    "load-testing",
+    "stress-testing",
+    "api-testing"
+  ],
+  "author": "K6 Tutorial",
+  "license": "MIT",
+  "devDependencies": {},
+  "dependencies": {}
+}

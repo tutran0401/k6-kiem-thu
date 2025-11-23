@@ -1,0 +1,62 @@
+[
+  {
+    "username": "testuser1@example.com",
+    "password": "SecurePass123!",
+    "role": "customer",
+    "profile": {
+      "firstName": "John",
+      "lastName": "Doe",
+      "phone": "+1234567890"
+    }
+  },
+  {
+    "username": "testuser2@example.com",
+    "password": "SecurePass456!",
+    "role": "customer",
+    "profile": {
+      "firstName": "Jane",
+      "lastName": "Smith",
+      "phone": "+1987654321"
+    }
+  },
+  {
+    "username": "testuser3@example.com",
+    "password": "SecurePass789!",
+    "role": "premium",
+    "profile": {
+      "firstName": "Bob",
+      "lastName": "Johnson",
+      "phone": "+1122334455"
+    }
+  },
+  {
+    "username": "admin@example.com",
+    "password": "AdminPass123!",
+    "role": "admin",
+    "profile": {
+      "firstName": "Admin",
+      "lastName": "User",
+      "phone": "+1555000111"
+    }
+  },
+  {
+    "username": "testuser4@example.com",
+    "password": "SecurePass111!",
+    "role": "customer",
+    "profile": {
+      "firstName": "Alice",
+      "lastName": "Williams",
+      "phone": "+1666777888"
+    }
+  },
+  {
+    "username": "testuser5@example.com",
+    "password": "SecurePass222!",
+    "role": "customer",
+    "profile": {
+      "firstName": "Charlie",
+      "lastName": "Brown",
+      "phone": "+1999888777"
+    }
+  }
+]
